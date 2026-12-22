@@ -1,0 +1,14 @@
+# CSV Field Roundtrip
+
+Check a CSV export against a small JSON fixture. Catch split fields, missing or extra rows, and changed text even when column counts still match. Useful in exporter regression tests without a third-party dependency.
+
+With Python 3, run:
+
+    python csv_field_roundtrip.py fixtures/example.csv fixtures/expected.json --delimiter ";"
+    python -m unittest -v
+
+The JSON is a nonempty array of objects, one per expected data row, in file order. Each object selects the named columns to compare as strings. A multiline field is counted as one record. Embedded LF and CRLF are compared exactly, and an optional UTF-8 BOM is accepted. Unselected fields are checked for width only; this is not a repair tool or a universal CSV dialect detector.
+
+Exit codes: 0 for a match, 1 for a mismatch or CSV parse error, 2 for bad input or invocation. The checker reads both files without changing them. Diagnostic output omits cell contents.
+
+The tests include synthetic schedule and cost exports with 8 fields under 7 headers and 10 under 9, matching the failure shape discussed in [IfcIO #127](https://github.com/IOExtend/IfcIO/issues/127). They do not execute IfcIO or verify an upstream patch.
