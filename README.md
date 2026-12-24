@@ -24,3 +24,18 @@ differ. A reordered or additional column is a mismatch even if the selected
 values still match. The synthetic static/live cases cover header contracts
 and comma, quote and newline preservation; they do not run ci-burn or verify
 how spreadsheet applications interpret cell values.
+
+### Check a column removal
+
+Capture the table before removal and the data actually passed to the next step
+after removal. The checker builds expected headers and values from the first
+capture by name, then compares them with the second:
+
+    python csv_field_roundtrip.py solver-input.csv before-removal.csv --project-drop unused
+
+Repeat the flag to drop several named columns. The remaining header order,
+row order, row count and every cell must match. A malformed source or unknown
+column is a configuration failure (2); unexpected output is a mismatch (1).
+For a GUI regression, capture the solver or exporter input, not another copy
+of the rendered table. The synthetic example detects a shifted value even
+with correct-looking headers; it does not run the application or solver.

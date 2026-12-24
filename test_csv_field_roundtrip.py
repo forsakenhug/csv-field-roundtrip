@@ -109,5 +109,42 @@ class CLI(unittest.TestCase):
         self.assertEqual(self.check("Workflow;Cost\n", []).returncode, 2)
 
 
+class ProjectionCheck(unittest.TestCase):
+    def run_projection(self, source, actual, *drop):
+        with tempfile.TemporaryDirectory() as folder:
+            before = Path(folder) / "before.csv"
+            after = Path(folder) / "after.csv"
+            before.write_bytes(source.encode("utf-8"))
+            after.write_bytes(actual.encode("utf-8"))
+            args = [arg for name in drop for arg in ("--project-drop", name)]
+            return subprocess.run(
+                [sys.executable, str(Path(__file__).with_name("csv_field_roundtrip.py")),
+                 str(after), str(before), *args],
+                capture_output=True, text=True,
+            )
+
+    def test_middle_column_removed_without_reassigning_values(self):
+        source = "id,input,unused,yield,cost\r\nM1,2,3,101,7\r\nM2,4,6,202,11\r\n"
+        correct = "id,input,yield,cost\nM1,2,101,7\nM2,4,202,11\n"
+        self.assertEqual(self.run_projection(source, correct, "unused").returncode, 0)
+        for wrong in (correct.replace(",202,11", ",11,11"),
+                      correct.replace("yield,cost", "cost,yield"),
+                      "id,input,yield,cost\nM1,2,101,7\n"):
+            with self.subTest(wrong=wrong):
+                result = self.run_projection(source, wrong, "unused")
+                self.assertEqual(result.returncode, 1)
+                self.assertNotIn("202", result.stderr)
+
+    def test_two_columns_removed_from_header_only_source(self):
+        self.assertEqual(self.run_projection("a,b,c\n", "b\n", "a", "c").returncode, 0)
+
+    def test_projection_refuses_bad_source_or_drop(self):
+        for source, drop in (("a,a\n", ["a"]), ("a,b\nx\n", ["a"]),
+                             ("a,b\n", ["c"]), ("a,b\n", ["a", "a"]),
+                             ("a,b\n", ["a", "b"])):
+            with self.subTest(source=source, drop=drop):
+                self.assertEqual(self.run_projection(source, "b\n", *drop).returncode, 2)
+
+
 if __name__ == "__main__":
     unittest.main()

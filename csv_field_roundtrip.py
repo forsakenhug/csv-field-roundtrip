@@ -50,16 +50,43 @@ def inspect(path, delimiter, expected):
     return issues, count
 
 
+def projection_fixture(source, delimiter, drop):
+    """Build expectations from a capture made before the columns were removed."""
+    try:
+        with source.open(encoding="utf-8-sig", newline="") as stream:
+            rows = csv.reader(stream, delimiter=delimiter, strict=True)
+            header = next(rows, [])
+            if not header or any(not name.strip() for name in header) or len(set(header)) != len(header):
+                raise ValueError("projection source needs unique nonblank header names")
+            names = set(drop)
+            if len(names) != len(drop) or not names <= set(header):
+                raise ValueError("dropped columns must be distinct names in the source")
+            keep = [(i, name) for i, name in enumerate(header) if name not in names]
+            if not keep:
+                raise ValueError("projection must keep at least one column")
+            expected = []
+            for index, row in enumerate(rows, 1):
+                if len(row) != len(header):
+                    raise ValueError(f"projection source data row {index} has the wrong width")
+                expected.append({name: row[i] for i, name in keep})
+    except csv.Error as exc:
+        raise ValueError("projection source is not valid CSV") from exc
+    return {"headers": [name for _, name in keep], "rows": expected}
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("csv", type=Path)
-    p.add_argument("expected", type=Path)
+    p.add_argument("expected", type=Path, help="JSON fixture or pre-removal CSV with --project-drop")
+    p.add_argument("--project-drop", action="append", metavar="COLUMN",
+                   help="compare remaining columns against the pre-removal CSV; repeatable")
     p.add_argument("--delimiter", default=",")
     args = p.parse_args()
     if len(args.delimiter) != 1 or args.delimiter in '\r\n"':
         p.error("delimiter must be one character other than a newline or quote")
     try:
-        expected = json.loads(args.expected.read_text(encoding="utf-8-sig"))
+        expected = (projection_fixture(args.expected, args.delimiter, args.project_drop)
+                    if args.project_drop else json.loads(args.expected.read_text(encoding="utf-8-sig")))
         issues, count = inspect(args.csv, args.delimiter, expected)
     except csv.Error as exc:
         print(f"CSV parse error: {exc}", file=sys.stderr)
