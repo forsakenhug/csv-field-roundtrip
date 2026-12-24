@@ -12,3 +12,15 @@ The JSON is a nonempty array of objects, one per expected data row, in file orde
 Exit codes: 0 for a match, 1 for a mismatch or CSV parse error, 2 for bad input or invocation. The checker reads both files without changing them. Diagnostic output omits cell contents.
 
 The tests include synthetic schedule and cost exports with 8 fields under 7 headers and 10 under 9, matching the failure shape discussed in [IfcIO #127](https://github.com/IOExtend/IfcIO/issues/127). They do not execute IfcIO or verify an upstream patch.
+
+To check the exact column order as well, use an object fixture instead of the
+legacy array. For example:
+
+    {"headers": ["workflow", "runs"], "rows": [{"workflow": "build", "runs": "2"}]}
+
+Use `"rows": []` with an explicit header to validate a report with no findings.
+Check static and live reports with separate fixtures because their columns
+differ. A reordered or additional column is a mismatch even if the selected
+values still match. The synthetic static/live cases cover header contracts
+and comma, quote and newline preservation; they do not run ci-burn or verify
+how spreadsheet applications interpret cell values.

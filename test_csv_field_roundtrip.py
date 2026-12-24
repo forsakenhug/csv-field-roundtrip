@@ -70,5 +70,44 @@ class CLI(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
 
+    def test_static_report_schema_and_quoted_message(self):
+        header = "file,line,column,ruleId,severity,category,jobId,message,estimatedSavings"
+        result = self.check(header + '\r\nci.yml,4,3,CB01,info,cost,build,"Try ""fast"",\r\nthen rerun",0.002\r\n',
+            {"headers": header.split(","), "rows": [{"message": 'Try "fast",\r\nthen rerun', "estimatedSavings": "0.002"}]}, ",")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_live_report_header_only(self):
+        headers = "workflow,runs,actualSeconds,billedMinutes,roundUpTaxMinutes,roundUpTaxPercent,supersededMinutes,estimatedMonthlyCostUsd,estimatedMonthlyWasteUsd"
+        result = self.check(headers + "\r\n", {"headers": headers.split(","), "rows": []}, ",")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Checked 0", result.stdout)
+
+    def test_header_order_is_not_just_a_set(self):
+        result = self.check("Cost;Workflow\n2;build\n",
+            {"headers": ["Workflow", "Cost"], "rows": [{"Workflow": "build"}]})
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("header order", result.stderr)
+
+    def test_extra_unselected_column_breaks_schema(self):
+        result = self.check("Workflow;Cost;Runner\nbuild;2;test\n",
+            {"headers": ["Workflow", "Cost"], "rows": [{"Workflow": "build"}]})
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("header order", result.stderr)
+
+    def test_header_only_contract_rejects_nonempty_export(self):
+        result = self.check("Workflow;Cost\nbuild;2\n",
+            {"headers": ["Workflow", "Cost"], "rows": []})
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("1 data rows, expected 0", result.stderr)
+
+    def test_contract_validates_header_names_and_selected_columns(self):
+        for headers in ([], ["Workflow", "Workflow"], [" "], [123], ["Cost"]):
+            result = self.check("Cost\n", {"headers": headers, "rows": [{"Workflow": "build"}]})
+            self.assertEqual(result.returncode, 2)
+
+    def test_unscoped_empty_legacy_fixture_still_invalid(self):
+        self.assertEqual(self.check("Workflow;Cost\n", []).returncode, 2)
+
+
 if __name__ == "__main__":
     unittest.main()

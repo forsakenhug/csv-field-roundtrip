@@ -7,11 +7,23 @@ from pathlib import Path
 
 
 def inspect(path, delimiter, expected):
-    if (not isinstance(expected, list) or not expected or
+    expected_header = None
+    if isinstance(expected, dict):
+        if set(expected) != {"headers", "rows"}:
+            raise ValueError("schema fixture must contain exactly headers and rows")
+        expected_header, expected = expected["headers"], expected["rows"]
+        if (not isinstance(expected_header, list) or not expected_header or
+            any(not isinstance(name, str) or not name.strip() for name in expected_header) or
+            len(set(expected_header)) != len(expected_header)):
+            raise ValueError("schema headers must be unique nonblank strings")
+    if (not isinstance(expected, list) or (expected_header is None and not expected) or
         any(not isinstance(row, dict) or not row or
             not all(isinstance(value, str) for value in row.values())
             for row in expected)):
-        raise ValueError("fixture must be a nonempty array of nonempty objects with string values")
+        raise ValueError("fixture rows must be objects with selected string values")
+    selected = {key for row in expected for key in row}
+    if expected_header is not None and selected - set(expected_header):
+        raise ValueError("selected columns must appear in schema headers")
     issues = []
     count = 0
     with path.open(encoding="utf-8-sig", newline="") as stream:
@@ -19,8 +31,10 @@ def inspect(path, delimiter, expected):
         header = next(reader, [])
         if not header or "" in header or len(set(header)) != len(header):
             raise ValueError("CSV header is empty or has blank or duplicate names")
+        if expected_header is not None and header != expected_header:
+            return ["CSV header order or column set differs from the fixture"], 0
         positions = {name: index for index, name in enumerate(header)}
-        missing = sorted({key for row in expected for key in row} - positions.keys())
+        missing = sorted(selected - positions.keys())
         if missing:
             raise ValueError("missing fixture columns: " + ", ".join(missing))
         for count, row in enumerate(reader, 1):
