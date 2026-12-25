@@ -39,3 +39,23 @@ column is a configuration failure (2); unexpected output is a mismatch (1).
 For a GUI regression, capture the solver or exporter input, not another copy
 of the rendered table. The synthetic example detects a shifted value even
 with correct-looking headers; it does not run the application or solver.
+
+### Check that a CSV import preserves selected Sphinx-Needs text fields
+
+Run this after the importer creates its `needs.json` and before loading the
+result into Sphinx-Needs:
+
+    python needs_text_check.py fixtures/needs-input.csv fixtures/needs-coerced.json --version demo --id-prefix CSV_ --text Safety=safety --text "Build version=build_version"
+
+This fixture fails. Replace the second path with `fixtures/needs-text.json` for
+the passing control. Use the actual version key, ID column (`--id-column` if not
+`id`), ID prefix and field names from your importer. Records are matched by ID,
+not order. Select only columns whose contract is textual. The check flags typed
+values, changed text and missing fields without showing IDs or source contents.
+Additional JSON records and unselected fields are not checked. Exit 0 means
+selected fields match, 1 means mismatch, and 2 means invalid inputs. It never
+rewrites either file.
+
+The fictional sample models [ubConnect #17](https://github.com/useblocks/ubconnect-pub/issues/17)
+and the [documented conversion behavior](https://ubconnect.useblocks.com/v0.19.0/features/csv.html#field-mapping).
+No ubConnect binary or Sphinx build was run.

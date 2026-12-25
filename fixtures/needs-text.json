@@ -1,0 +1,10 @@
+{
+  "versions": {
+    "demo": {
+      "needs": {
+        "CSV_1": {"safety": "false", "build_version": "1.10"},
+        "CSV_2": {"safety": "ASIL-B", "build_version": "0017"}
+      }
+    }
+  }
+}
