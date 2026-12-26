@@ -1,9 +1,25 @@
 """Check selected CSV columns against exact JSON fixture values."""
 import argparse
+import codecs
 import csv
+import io
 import json
 import sys
 from pathlib import Path
+
+
+def delimited_text(path):
+    """Decode explicit UTF-16 byte order; otherwise require UTF-8."""
+    raw = path.open("rb")
+    try:
+        prefix = raw.peek(4)[:4]
+        if prefix.startswith((codecs.BOM_UTF32_BE, codecs.BOM_UTF32_LE)):
+            raise ValueError("UTF-32 CSV is not supported")
+        encoding = "utf-16" if prefix.startswith((codecs.BOM_UTF16_BE, codecs.BOM_UTF16_LE)) else "utf-8-sig"
+        return io.TextIOWrapper(raw, encoding=encoding, newline="")
+    except BaseException:
+        raw.close()
+        raise
 
 
 def inspect(path, delimiter, expected):
@@ -26,7 +42,7 @@ def inspect(path, delimiter, expected):
         raise ValueError("selected columns must appear in schema headers")
     issues = []
     count = 0
-    with path.open(encoding="utf-8-sig", newline="") as stream:
+    with delimited_text(path) as stream:
         reader = csv.reader(stream, delimiter=delimiter, strict=True)
         header = next(reader, [])
         if not header or "" in header or len(set(header)) != len(header):
@@ -53,7 +69,7 @@ def inspect(path, delimiter, expected):
 def projection_fixture(source, delimiter, drop):
     """Build expectations from a capture made before the columns were removed."""
     try:
-        with source.open(encoding="utf-8-sig", newline="") as stream:
+        with delimited_text(source) as stream:
             rows = csv.reader(stream, delimiter=delimiter, strict=True)
             header = next(rows, [])
             if not header or any(not name.strip() for name in header) or len(set(header)) != len(header):

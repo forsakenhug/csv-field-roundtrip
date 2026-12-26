@@ -7,7 +7,7 @@ With Python 3, run:
     python csv_field_roundtrip.py fixtures/example.csv fixtures/expected.json --delimiter ";"
     python -m unittest -v
 
-The JSON is a nonempty array of objects, one per expected data row, in file order. Each object selects the named columns to compare as strings. A multiline field is counted as one record. Embedded LF and CRLF are compared exactly, and an optional UTF-8 BOM is accepted. Unselected fields are checked for width only; this is not a repair tool or a universal CSV dialect detector.
+The JSON is a nonempty array of objects, one per expected data row, in file order. Each object selects the named columns to compare as strings. A multiline field is counted as one record. Embedded LF and CRLF are compared exactly, and UTF-8 is accepted with or without a BOM, and UTF-16 is accepted with an explicit big- or little-endian BOM. UTF-32 and invalid byte sequences are rejected; byte order is never guessed. Unselected fields are checked for width only; this is not a repair tool or a universal CSV dialect detector.
 
 Exit codes: 0 for a match, 1 for a mismatch or CSV parse error, 2 for bad input or invocation. The checker reads both files without changing them. Diagnostic output omits cell contents.
 

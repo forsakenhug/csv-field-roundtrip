@@ -12,7 +12,7 @@ class CLI(unittest.TestCase):
     def check(self, content, expected, delimiter=";"):
         with tempfile.TemporaryDirectory() as d:
             files = [Path(d) / x for x in ("export.csv", "expected.json")]
-            files[0].write_bytes(content.encode("utf-8"))
+            files[0].write_bytes(content if isinstance(content, bytes) else content.encode("utf-8"))
             files[1].write_text(json.dumps(expected), encoding="utf-8")
             return subprocess.run(
                 [sys.executable, str(SCRIPT), *map(str, files), "--delimiter", delimiter],
@@ -44,6 +44,24 @@ class CLI(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Checked 2", result.stdout)
+
+    def test_utf16_boms_preserve_csv_and_tsv_values(self):
+        city = "\u6771\u4eac\U0001f680"
+        for encoding in ("utf-16-be", "utf-16-le"):
+            for sep in (",", "\t"):
+                with self.subTest(encoding=encoding, delimiter=sep):
+                    data = f"\ufeffName{sep}City\r\nAda{sep}{city}\r\n".encode(encoding)
+                    expected = {"headers": ["Name", "City"], "rows": [{"City": city}]}
+                    self.assertEqual(self.check(data, expected, sep).returncode, 0)
+                    expected["rows"][0]["City"] = "wrong"
+                    self.assertEqual(self.check(data, expected, sep).returncode, 1)
+
+    def test_bad_utf16_and_utf32_do_not_fall_back_to_legacy_text(self):
+        truncated = "\ufeffName,City\nAda,".encode("utf-16-be") + bytes([0])
+        utf32 = "\ufeffName,City\nAda,Tokyo".encode("utf-32-le")
+        for data in (truncated, utf32):
+            with self.subTest(data=data):
+                self.assertEqual(self.check(data, [{"City": "Tokyo"}], ",").returncode, 2)
 
     def test_width_alone_cannot_catch_wrong_text(self):
         result = self.check("Name;Code\nWall;1\n", [{"Name": "Walls"}])
